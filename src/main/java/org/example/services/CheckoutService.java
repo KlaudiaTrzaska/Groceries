@@ -4,11 +4,13 @@ import org.example.Receipt;
 import org.example.data.ClientDao;
 import org.example.data.DiscountDao;
 import org.example.data.ProductDao;
+import org.example.model.Discount;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 @Service
 public class CheckoutService {
@@ -30,24 +32,29 @@ public class CheckoutService {
     public Receipt checkout(ArrayList<String> basket, String phoneNumber) {
 
         Receipt receipt = new Receipt();
-        double sum = 0;
-        double countDiscounts = 0;
+        double regularProductsTotal = 0;
+        double discountedProductsTotal = 0;
 
         HashMap<String, Integer> basketMap = createBasketMap(basket);
         receipt.setProductsMap(basketMap);
 
+
         for (Map.Entry<String, Integer> product : basketMap.entrySet()) {
 
-            if (discountDao.getDiscountByProductName(product.getKey()).isEmpty()) {
-                sum += productDao.getPriceByName(product.getKey()).get() * product.getValue();
+            Optional<Discount> discount = discountDao.getDiscountByProductName(product.getKey());
+            double price = productDao.getPriceByName(product.getKey()).get();
+
+            if (discount.isEmpty()) {
+                regularProductsTotal += price * product.getValue();
             } else {
-                countDiscounts += DiscountService.countDiscount(
-                        discountDao.getDiscountByProductName(product.getKey()).get(),
-                        product.getValue(), productDao.getPriceByName(product.getKey()).get());
+                discountedProductsTotal += DiscountService.countDiscount(
+                        discount.get(),
+                        product.getValue(),
+                        price);
             }
         }
-        receipt.setTotalDiscounts(countDiscounts);
-        receipt.setTotalPrice(sum + countDiscounts);
+        receipt.setTotalDiscounts(discountedProductsTotal);
+        receipt.setTotalPrice(regularProductsTotal + discountedProductsTotal);
 
         if (loyaltyService.isClientLoyal(phoneNumber)) {
             loyaltyService.addPointsForClient(phoneNumber, (int) receipt.getTotalPrice());

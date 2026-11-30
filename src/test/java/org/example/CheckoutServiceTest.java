@@ -36,9 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 public class CheckoutServiceTest {
@@ -89,6 +87,8 @@ public class CheckoutServiceTest {
 
         Receipt receipt = service.checkout(new ArrayList<>(products), "");
         assertEquals(expectedPrice, receipt.totalPrice);
+        verify(discountDao, times(1))
+                .getDiscountByProductName("butter");
         verify(checkoutEventPublisher).publishCompletedCheckout(expectedPrice);
         printer.printAReceipt(receipt);
     }
@@ -247,5 +247,108 @@ public class CheckoutServiceTest {
 
         assertThrows(PrizeOutOfStockException.class,
                 () -> loyaltyServiceForTests.getPrizeForClient("123", "mug"));
+    }
+
+    @Test
+    public void testCheckoutAddsPointsForLoyalClient() {
+
+        when(productDao.getPriceByName("milk"))
+                .thenReturn(Optional.of(25.75));
+
+        when(discountDao.getDiscountByProductName("milk"))
+                .thenReturn(Optional.empty());
+
+        when(loyaltyService.isClientLoyal("123"))
+                .thenReturn(true);
+
+        Receipt receipt = service.checkout(
+                new ArrayList<>(List.of("milk")),
+                "123"
+        );
+
+        assertEquals(25.75, receipt.getTotalPrice());
+
+        verify(loyaltyService)
+                .addPointsForClient("123", 25);
+    }
+
+    @Test
+    public void testCheckoutDoesNotAddPointsForNonLoyalClient() {
+
+        when(productDao.getPriceByName("milk"))
+                .thenReturn(Optional.of(25.75));
+
+        when(discountDao.getDiscountByProductName("milk"))
+                .thenReturn(Optional.empty());
+
+        when(loyaltyService.isClientLoyal("123"))
+                .thenReturn(false);
+
+        Receipt receipt = service.checkout(
+                new ArrayList<>(List.of("milk")),
+                "123"
+        );
+
+        assertEquals(25.75, receipt.getTotalPrice());
+
+        verify(loyaltyService, never())
+                .addPointsForClient(anyString(), anyInt());
+    }
+
+    @Test
+    public void testCheckoutPublishesEventForNonLoyalClient() {
+
+        when(productDao.getPriceByName("milk"))
+                .thenReturn(Optional.of(25.75));
+
+        when(discountDao.getDiscountByProductName("milk"))
+                .thenReturn(Optional.empty());
+
+        when(loyaltyService.isClientLoyal("123"))
+                .thenReturn(false);
+
+        service.checkout(
+                new ArrayList<>(List.of("milk")),
+                "123"
+        );
+
+        verify(checkoutEventPublisher)
+                .publishCompletedCheckout(25.75);
+    }
+
+    @Test
+    public void testCheckoutWithEmptyBasket() {
+
+        Receipt receipt = service.checkout(
+                new ArrayList<>(),
+                ""
+        );
+
+        assertEquals(0.0, receipt.getTotalPrice());
+        assertTrue(receipt.getProductsMap().isEmpty());
+
+        verify(checkoutEventPublisher)
+                .publishCompletedCheckout(0.0);
+
+        verify(loyaltyService, never())
+                .addPointsForClient(anyString(), anyInt());
+    }
+
+    @Test
+    public void testCheckoutCountsRepeatedProducts() {
+
+        when(productDao.getPriceByName("milk"))
+                .thenReturn(Optional.of(5.0));
+
+        when(discountDao.getDiscountByProductName("milk"))
+                .thenReturn(Optional.empty());
+
+        Receipt receipt = service.checkout(
+                new ArrayList<>(List.of("milk", "milk", "milk")),
+                ""
+        );
+
+        assertEquals(15.0, receipt.getTotalPrice());
+        assertEquals(3, receipt.getProductsMap().get("milk"));
     }
 }
