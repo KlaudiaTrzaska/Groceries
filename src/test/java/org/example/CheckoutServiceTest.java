@@ -18,6 +18,7 @@ import org.example.services.LoyaltyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -81,15 +82,21 @@ public class CheckoutServiceTest {
     @ParameterizedTest
     @MethodSource("basketToCheckButterDiscount")
     public void testDiscountForButters(List<String> products, double expectedPrice) {
+
+        // Arrange
         lenient().when(discountDao.getDiscountByProductName("butter")).thenReturn(Optional.of(butterDiscount));
         lenient().when(productDao.getPriceByName("butter")).thenReturn(Optional.of(10.0));
         lenient().when(loyaltyService.isClientLoyal(anyString())).thenReturn(false);
 
+        // Act
         Receipt receipt = service.checkout(new ArrayList<>(products), "");
+
+        // Assert
         assertEquals(expectedPrice, receipt.totalPrice);
         verify(discountDao, times(1))
                 .getDiscountByProductName("butter");
         verify(checkoutEventPublisher).publishCompletedCheckout(expectedPrice);
+
         printer.printAReceipt(receipt);
     }
 
@@ -111,6 +118,8 @@ public class CheckoutServiceTest {
     @ParameterizedTest
     @MethodSource("productsAndPricesProvider")
     public void testProductsInBasket(List<String> products, double expectedPrice) {
+
+        // Arrange
         lenient().when(productDao.getPriceByName("butter")).thenReturn(Optional.of(10.0));
         lenient().when(productDao.getPriceByName("coke")).thenReturn(Optional.of(3.2));
         lenient().when(productDao.getPriceByName("yogurt")).thenReturn(Optional.of(2.5));
@@ -118,8 +127,13 @@ public class CheckoutServiceTest {
         lenient().when(productDao.getPriceByName("chocolate bar")).thenReturn(Optional.of(4.2));
         lenient().when(productDao.getPriceByName("bread")).thenReturn(Optional.of(6.5));
         lenient().when(productDao.getPriceByName("tomato")).thenReturn(Optional.of(2.0));
+
+        // Act
         Receipt receipt = service.checkout(new ArrayList<>(products), "");
+
+        // Assert
         assertEquals(expectedPrice, receipt.totalPrice);
+
         printer.printAReceipt(receipt);
     }
 
@@ -153,10 +167,17 @@ public class CheckoutServiceTest {
     @ParameterizedTest
     @MethodSource("basketToCheckTomatoDiscount")
     public void testDiscountForTomatoes(List<String> products, double expectedPrice) {
+
+        // Arrange
         lenient().when(discountDao.getDiscountByProductName("tomato")).thenReturn(Optional.of(tomatoDiscount));
         lenient().when(productDao.getPriceByName("tomato")).thenReturn(Optional.of(2.0));
+
+        // Act
         Receipt receipt = service.checkout(new ArrayList<>(products), "");
+
+        // Assert
         assertEquals(expectedPrice, receipt.totalPrice);
+
         printer.printAReceipt(receipt);
     }
 
@@ -177,29 +198,41 @@ public class CheckoutServiceTest {
 
     @Test
     public void testIsClientLoyal_True() {
+
+        // Arrange
         when(clientDao.getClientByPhoneNumber("123")).thenReturn(Optional.of(new Client()));
 
+        // Act
         boolean result = loyaltyServiceForTests.isClientLoyal("123");
 
+        // Assert
         assertTrue(result);
     }
 
     @Test
     public void testIsClientLoyal_False() {
+
+        // Arrange
         when(clientDao.getClientByPhoneNumber("123")).thenReturn(Optional.empty());
 
+        // Act
         boolean result = loyaltyServiceForTests.isClientLoyal("123");
 
+        // Assert
         assertFalse(result);
     }
 
     @ParameterizedTest
     @MethodSource("pointsProvider")
     public void testAddPointsForClient(int currentPoints, double basketPrice, int expectedPoints) {
+
+        // Arrange
         when(clientDao.getPointsByPhoneNumber("123")).thenReturn(Optional.of(currentPoints));
 
+        // Act
         loyaltyServiceForTests.addPointsForClient("123", (int) basketPrice);
 
+        // Assert
         verify(clientDao).updatePointsByPhoneNumber("123", expectedPoints);
     }
 
@@ -213,45 +246,65 @@ public class CheckoutServiceTest {
 
     @Test
     public void testGetPrizeForClient() {
+
+        // Arrange
         when(prizeClient.getPrizes()).thenReturn(List.of(new Prize("mug", 10)));
         when(clientDao.getPointsByPhoneNumber("123")).thenReturn(Optional.of(15));
 
+        // Act
         String result = loyaltyServiceForTests.getPrizeForClient("123", "mug");
 
+        // Assert
         assertEquals("Client received mug", result);
     }
 
     @Test
     public void testGetPrizeForClient_NoPrizeInInventory() {
+
+        // Arrange
         when(prizeClient.getPrizes()).thenReturn(List.of(new Prize("mug", 10)));
         when(clientDao.getPointsByPhoneNumber("123")).thenReturn(Optional.of(15));
 
-        assertThrows(NoPrizeInInventoryException.class,
-                () -> loyaltyServiceForTests.getPrizeForClient("123", "bag"));
+        // Act
+        Executable action = () -> loyaltyServiceForTests.getPrizeForClient("123", "bag");
+
+        // Assert
+        assertThrows(NoPrizeInInventoryException.class, action);
     }
 
     @Test
     public void testGetPrizeForClient_NotEnoughPoints() {
+
+        // Arrange
         when(prizeClient.getPrizes()).thenReturn(List.of(new Prize("mug", 10)));
         when(clientDao.getPointsByPhoneNumber("123")).thenReturn(Optional.of(5));
 
-        assertThrows(NotEnoughPointsForPrizeException.class,
-                () -> loyaltyServiceForTests.getPrizeForClient("123", "mug"));
+        // Act
+        Executable action = () -> loyaltyServiceForTests.getPrizeForClient("123", "mug");
+
+        // Assert
+        assertThrows(NotEnoughPointsForPrizeException.class, action);
     }
 
     @Test
     public void testGetPrizeForClient_PrizeOutOfStock() {
+
+        // Arrange
         when(prizeClient.getPrizes()).thenReturn(List.of(new Prize("mug", 10)));
         when(clientDao.getPointsByPhoneNumber("123")).thenReturn(Optional.of(15));
         when(prizeClient.takePrize("mug")).thenThrow(new HttpClientErrorException(HttpStatus.CONFLICT));
 
-        assertThrows(PrizeOutOfStockException.class,
-                () -> loyaltyServiceForTests.getPrizeForClient("123", "mug"));
+        // Act
+        Executable action = () -> loyaltyServiceForTests.getPrizeForClient("123", "mug");
+
+        // Assert
+        assertThrows(PrizeOutOfStockException.class, action);
     }
 
     @Test
     public void testCheckoutAddsPointsForLoyalClient() {
 
+        // Arrange
         when(productDao.getPriceByName("milk"))
                 .thenReturn(Optional.of(25.75));
 
@@ -261,11 +314,13 @@ public class CheckoutServiceTest {
         when(loyaltyService.isClientLoyal("123"))
                 .thenReturn(true);
 
+        // Act
         Receipt receipt = service.checkout(
                 new ArrayList<>(List.of("milk")),
                 "123"
         );
 
+        // Assert
         assertEquals(25.75, receipt.getTotalPrice());
 
         verify(loyaltyService)
@@ -275,6 +330,7 @@ public class CheckoutServiceTest {
     @Test
     public void testCheckoutDoesNotAddPointsForNonLoyalClient() {
 
+        // Arrange
         when(productDao.getPriceByName("milk"))
                 .thenReturn(Optional.of(25.75));
 
@@ -284,11 +340,13 @@ public class CheckoutServiceTest {
         when(loyaltyService.isClientLoyal("123"))
                 .thenReturn(false);
 
+        // Act
         Receipt receipt = service.checkout(
                 new ArrayList<>(List.of("milk")),
                 "123"
         );
 
+        // Assert
         assertEquals(25.75, receipt.getTotalPrice());
 
         verify(loyaltyService, never())
@@ -298,6 +356,7 @@ public class CheckoutServiceTest {
     @Test
     public void testCheckoutPublishesEventForNonLoyalClient() {
 
+        // Arrange
         when(productDao.getPriceByName("milk"))
                 .thenReturn(Optional.of(25.75));
 
@@ -307,11 +366,13 @@ public class CheckoutServiceTest {
         when(loyaltyService.isClientLoyal("123"))
                 .thenReturn(false);
 
+        // Act
         service.checkout(
                 new ArrayList<>(List.of("milk")),
                 "123"
         );
 
+        // Assert
         verify(checkoutEventPublisher)
                 .publishCompletedCheckout(25.75);
     }
@@ -319,11 +380,16 @@ public class CheckoutServiceTest {
     @Test
     public void testCheckoutWithEmptyBasket() {
 
+        // Arrange
+        ArrayList<String> products = new ArrayList<>();
+
+        // Act
         Receipt receipt = service.checkout(
-                new ArrayList<>(),
+                products,
                 ""
         );
 
+        // Assert
         assertEquals(0.0, receipt.getTotalPrice());
         assertTrue(receipt.getProductsMap().isEmpty());
 
@@ -337,17 +403,20 @@ public class CheckoutServiceTest {
     @Test
     public void testCheckoutCountsRepeatedProducts() {
 
+        // Arrange
         when(productDao.getPriceByName("milk"))
                 .thenReturn(Optional.of(5.0));
 
         when(discountDao.getDiscountByProductName("milk"))
                 .thenReturn(Optional.empty());
 
+        // Act
         Receipt receipt = service.checkout(
                 new ArrayList<>(List.of("milk", "milk", "milk")),
                 ""
         );
 
+        // Assert
         assertEquals(15.0, receipt.getTotalPrice());
         assertEquals(3, receipt.getProductsMap().get("milk"));
     }
