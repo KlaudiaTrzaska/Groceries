@@ -91,11 +91,59 @@ docker exec groceries-postgres \
   psql -U groceries -d postgres -c "\dt"
 ```
 
-The migrations create the database structure but do not insert sample products or discounts.
 
-Sample data must currently be added manually before testing checkout with a non-empty basket.
+### Local Sample Data
 
-A repeatable seed script is planned in [Issue #14](https://github.com/KlaudiaTrzaska/Groceries/issues/14).
+The project provides a repeatable SQL seed script for local development.
+
+It creates:
+
+- Milk — 5.50 PLN, buy 5 with a `gratis` discount.
+- Bread — 8.00 PLN, no discount.
+- Butter — 10.00 PLN, 20% discount from 3 items.
+
+After starting PostgreSQL, run:
+
+```bash
+docker exec -i groceries-postgres \
+  psql -v ON_ERROR_STOP=1 -U groceries -d postgres \
+  < scripts/seed-local.sql
+```
+
+The script can be executed multiple times.
+
+It uses fixed identifiers, checks for conflicting product or discount names, and restores the expected seed values.
+
+If conflicting existing data is detected, the script fails instead of silently creating duplicates.
+
+The script is not included in Flyway migrations and must be executed manually against the local database.
+
+### Verify Sample Data
+
+After starting the Spring Boot application with `./run-local.sh`, execute:
+
+```bash
+curl -X POST http://localhost:8080/checkout \
+  -H "Content-Type: application/json" \
+  -d '{
+    "basket": ["Butter", "Butter", "Butter", "Butter"]
+  }'
+```
+
+Expected response:
+
+```json
+{
+  "productsMap": {
+    "Butter": 4
+  },
+  "totalPrice": 32.0,
+  "totalDiscounts": 32.0
+}
+```
+
+The `totalDiscounts` field currently represents the amount charged for discounted products, not the amount saved.
+
 
 ### Local AWS Behavior
 
@@ -228,13 +276,14 @@ src/
 
 compose.yaml              # Local PostgreSQL
 run-local.sh              # Local startup script
+scripts/
+└── seed-local.sql        # Repeatable local sample data
 .env.example              # Environment configuration template
 README.md                 # Project documentation
 ```
 
 ## Known Limitations
 
-- Product and discount data must currently be seeded manually.
 - The Prizes client JAR is required for compilation.
 - Prize-related operations may require a separately running Prizes service.
 - The local profile does not verify actual AWS SQS delivery.
@@ -242,6 +291,7 @@ README.md                 # Project documentation
 
 ## Planned Improvements
 
-- Add repeatable sample data seeding for local development ([Issue #14](https://github.com/KlaudiaTrzaska/Groceries/issues/14)).
-- Refactor checkout processing to improve readability, database access, and error handling.
+- Improve missing-product error handling and API validation.
+- Evaluate using `BigDecimal` for monetary calculations.
+- Review transaction boundaries and checkout event publishing reliability.
 - Extend documentation with application architecture diagrams, AWS integration details, and database schema descriptions.
