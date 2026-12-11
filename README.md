@@ -94,29 +94,19 @@ docker exec groceries-postgres \
 
 ### Local Sample Data
 
-The project provides a repeatable SQL seed script for local development.
+The script can be executed multiple times without inserting additional
+records for product or discount names that already exist.
 
-It creates:
+PostgreSQL automatically generates UUIDs for new records.
 
-- Milk — 5.50 PLN, buy 5 with a `gratis` discount.
-- Bread — 8.00 PLN, no discount.
-- Butter — 10.00 PLN, 20% discount from 3 items.
+Existing products and discounts are left unchanged.
 
-After starting PostgreSQL, run:
+The script is intended for local development only and is not included
+in Flyway migrations.
 
-```bash
-docker exec -i groceries-postgres \
-  psql -v ON_ERROR_STOP=1 -U groceries -d postgres \
-  < scripts/seed-local.sql
-```
+Note: The script does not fix existing duplicate names or enforce
+database-level uniqueness.
 
-The script can be executed multiple times.
-
-It uses fixed identifiers, checks for conflicting product or discount names, and restores the expected seed values.
-
-If conflicting existing data is detected, the script fails instead of silently creating duplicates.
-
-The script is not included in Flyway migrations and must be executed manually against the local database.
 
 ### Verify Sample Data
 
@@ -289,9 +279,8 @@ README.md                 # Project documentation
 - The local profile does not verify actual AWS SQS delivery.
 - Checkout processing does not currently guarantee atomicity between database updates and SQS publication.
 
-## Planned Improvements
 
-- Improve missing-product error handling and API validation.
-- Evaluate using `BigDecimal` for monetary calculations.
-- Review transaction boundaries and checkout event publishing reliability.
-- Extend documentation with application architecture diagrams, AWS integration details, and database schema descriptions.
+## Development Roadmap
+
+Planned improvements and technical tasks are tracked in
+[GitHub Issues](https://github.com/KlaudiaTrzaska/Groceries/issues).

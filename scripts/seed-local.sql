@@ -4,77 +4,57 @@
 
 BEGIN;
 
--- Check for conflicting product IDs or names.
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1
-        FROM products p
-        JOIN (
-            VALUES
-                ('seed-milk-001', 'Milk'),
-                ('seed-bread-001', 'Bread'),
-                ('seed-butter-001', 'Butter')
-        ) AS expected(id, name)
-            ON p.id = expected.id
-            OR p.name = expected.name
-        WHERE p.id IS DISTINCT FROM expected.id
-           OR p.name IS DISTINCT FROM expected.name
-    ) THEN
-        RAISE EXCEPTION
-            'Conflicting product data. Check existing product names and IDs.';
-    END IF;
-END $$;
+-- Insert sample products only if they do not exist.
 
--- Check for conflicting discount IDs or product names.
-DO $$
-BEGIN
-    IF EXISTS (
-        SELECT 1
-        FROM discounts d
-        JOIN (
-            VALUES
-                ('seed-butter-discount-001', 'Butter'),
-                ('seed-milk-discount-001', 'Milk')
-        ) AS expected(id, product_name)
-            ON d.id = expected.id
-            OR d.product_name = expected.product_name
-        WHERE d.id IS DISTINCT FROM expected.id
-           OR d.product_name IS DISTINCT FROM expected.product_name
-    ) THEN
-        RAISE EXCEPTION
-            'Conflicting discount data. Check existing discount names and IDs.';
-    END IF;
-END $$;
-
--- Insert or restore sample products.
 INSERT INTO products (id, name, price)
-VALUES
-    ('seed-milk-001', 'Milk', 5.50),
-    ('seed-bread-001', 'Bread', 8.00),
-    ('seed-butter-001', 'Butter', 10.00)
-ON CONFLICT (id) DO UPDATE SET
-    name = EXCLUDED.name,
-    price = EXCLUDED.price;
+SELECT gen_random_uuid()::text, 'Milk', 5.50
+WHERE NOT EXISTS (
+    SELECT 1 FROM products WHERE name = 'Milk'
+);
 
--- Insert or restore sample discounts.
+INSERT INTO products (id, name, price)
+SELECT gen_random_uuid()::text, 'Bread', 8.00
+WHERE NOT EXISTS (
+    SELECT 1 FROM products WHERE name = 'Bread'
+);
+
+INSERT INTO products (id, name, price)
+SELECT gen_random_uuid()::text, 'Butter', 10.00
+WHERE NOT EXISTS (
+    SELECT 1 FROM products WHERE name = 'Butter'
+);
+
+-- Insert sample discounts only if they do not exist.
+
 INSERT INTO discounts (
     id, product_name, threshold,
     type_of_discount, discount
 )
-VALUES
-    (
-        'seed-butter-discount-001',
-        'Butter', 3, 'percentage', 0.2
-    ),
-    (
-        'seed-milk-discount-001',
-        'Milk', 5, 'gratis', 1.0
-    )
-ON CONFLICT (id) DO UPDATE SET
-    product_name = EXCLUDED.product_name,
-    threshold = EXCLUDED.threshold,
-    type_of_discount = EXCLUDED.type_of_discount,
-    discount = EXCLUDED.discount;
+SELECT
+    gen_random_uuid()::text,
+    'Butter',
+    3,
+    'percentage',
+    0.2
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM discounts
+    WHERE product_name = 'Butter'
+);
 
+INSERT INTO discounts (
+    id, product_name, threshold,
+    type_of_discount, discount
+)
+SELECT
+    gen_random_uuid()::text,
+    'Milk',
+    5,
+    'gratis',
+    1.0
+WHERE NOT EXISTS (
+    SELECT 1
+    FROM discounts
+    WHERE product_name = 'Milk'
+);
 COMMIT;
