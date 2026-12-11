@@ -94,6 +94,24 @@ docker exec groceries-postgres \
 
 ### Local Sample Data
 
+
+The project provides a repeatable SQL seed script for local development.
+
+It adds the following sample data:
+
+- Milk — 5.50 PLN, `gratis` discount from 5 items.
+- Bread — 8.00 PLN, no discount.
+- Butter — 10.00 PLN, 20% discount from 3 items.
+
+After starting PostgreSQL, run:
+
+```bash
+docker exec -i groceries-postgres \
+  psql -v ON_ERROR_STOP=1 -U groceries -d postgres \
+  < scripts/seed-local.sql
+```
+
+
 The script can be executed multiple times without inserting additional
 records for product or discount names that already exist.
 
